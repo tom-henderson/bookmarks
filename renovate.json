@@ -12,6 +12,7 @@
     "dockerfile",
     "github-actions"
   ],
+  "rebaseWhen": "behind-base-branch",
   "prHourlyLimit": 0,
   "prConcurrentLimit": 0,
   "packageRules": [
