@@ -11,7 +11,7 @@ COPY requirements.txt /requirements.txt
 RUN pip install --no-cache-dir -r /requirements.txt
 
 # Fetch node modules
-FROM node:18-bullseye-slim as node
+FROM node:26-bullseye-slim as node
 COPY package.json package-lock.json /
 RUN npm ci --no-audit --no-fund
 
