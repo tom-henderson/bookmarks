@@ -12,14 +12,19 @@ RUN pip install --no-cache-dir -r /requirements.txt
 
 # Fetch node modules
 FROM node:18-bullseye-slim as node
-COPY package.json /package.json
-RUN npm install
+COPY package.json package-lock.json /
+RUN npm ci --no-audit --no-fund
 
 # Build staticfiles
 FROM base as staticfiles
 COPY bookmarks /app
 COPY --from=node /node_modules /node_modules
 RUN python /app/manage.py collectstatic --noinput
+
+# Test image: the app plus node_modules, so the static file tests run in CI
+# (.github/workflows/test.yml builds this with --target test).
+FROM staticfiles as test
+ENV REQUIRE_NODE_MODULES=1
 
 # Runtime image
 FROM base

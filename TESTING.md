@@ -5,7 +5,7 @@
 ```bash
 # Install dependencies first
 pip install -r requirements.txt
-npm install
+npm ci
 
 # Run all tests
 cd bookmarks
@@ -79,11 +79,13 @@ The test suite uses an in-memory SQLite database and MD5 password hashing for sp
 - Valid credentials redirect; invalid credentials re-render the form
 - Logout redirects
 
-**`StaticFileFinderTests`** — npm package integration:
-- Verifies that each JavaScript package referenced in `NPM_FILE_PATTERNS` exposes its expected files via Django's static file finders
-- Automatically **skipped** when `node_modules/` is absent (e.g. pure Python unit test runs)
-- **Runs in CI** where `npm install` is always executed
-- Catches path changes caused by JavaScript package major version upgrades
+### `bookmarks/tests/test_static.py`
+
+Static files and npm package integration:
+- Every `NPM_FILE_PATTERNS` entry matches a file in `node_modules`
+- Every `{% static '...' %}` path in the templates can be found
+- Catches files moved or dropped by JavaScript package upgrades
+- Skipped when `node_modules/` is absent, unless `REQUIRE_NODE_MODULES` is set (as it is in the Docker `test` stage CI uses)
 
 ### `bookmarks/tests/test_utils.py`
 
@@ -154,10 +156,15 @@ Triggered by: any pull request, or called by `build.yml`.
 
 Steps:
 1. Checkout code
-2. Install Python 3.10 dependencies (matching the production Docker image)
-3. Install Node 18 npm packages (matching the production Docker image)
-4. Run Django test suite
-5. Run `collectstatic` to verify npm packages haven't broken static file collection
+2. Build the Dockerfile's `test` stage (`docker build --target test`): the production base image with the Python dependencies, npm packages installed with `npm ci` from `package-lock.json`, and `collectstatic` run
+3. Run the Django test suite in it, with `REQUIRE_NODE_MODULES=1` so the static file tests can't be skipped
+
+To run the same thing locally:
+
+```bash
+docker build --target test -t bookmarks-test .
+docker run --rm -e DJANGO_SETTINGS_MODULE=config.settings.test bookmarks-test python /app/manage.py test bookmarks api
+```
 
 ### `build.yml` — Runs on push to master
 

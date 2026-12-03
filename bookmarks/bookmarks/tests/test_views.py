@@ -1,12 +1,8 @@
 import os
 from datetime import timedelta
-from pathlib import Path
 
 from django.contrib.auth.models import User
-from django.contrib.staticfiles import finders
-from unittest import skipIf
-
-from django.test import TestCase, SimpleTestCase
+from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -434,41 +430,3 @@ class AppVersionViewTests(TestCase):
         self.client.force_login(self.superuser)
         response = self.client.get(reverse('app_version'))
         self.assertEqual(response.context['title'], 'App Version')
-
-
-NODE_MODULES = Path(__file__).parents[3] / 'node_modules'
-
-
-@skipIf(not os.path.isdir(NODE_MODULES), 'node_modules not installed; skipping static file tests')
-class StaticFileFinderTests(SimpleTestCase):
-    """
-    Verify that npm packages expose the files referenced in NPM_FILE_PATTERNS.
-    These tests catch path changes caused by JavaScript package upgrades.
-    """
-    def _assert_static_file_found(self, path):
-        result = finders.find(f'npm/{path}')
-        self.assertIsNotNone(result, f'Static file not found: npm/{path}')
-
-    def test_jquery_found(self):
-        self._assert_static_file_found('jquery/dist/jquery.min.js')
-
-    def test_bootstrap_css_found(self):
-        self._assert_static_file_found('bootstrap/dist/css/bootstrap.min.css')
-
-    def test_bootstrap_js_found(self):
-        self._assert_static_file_found('bootstrap/dist/js/bootstrap.min.js')
-
-    def test_bootswatch_slate_found(self):
-        self._assert_static_file_found('bootswatch/slate/bootstrap.min.css')
-
-    def test_typeahead_found(self):
-        self._assert_static_file_found('typeahead.js/dist/typeahead.bundle.min.js')
-
-    def test_font_awesome_css_found(self):
-        self._assert_static_file_found('font-awesome/css/font-awesome.min.css')
-
-    def test_bootstrap_datepicker_found(self):
-        self._assert_static_file_found('bootstrap-datepicker/dist/css/bootstrap-datepicker.min.css')
-
-    def test_bootstrap_tokenfield_found(self):
-        self._assert_static_file_found('bootstrap-tokenfield/dist/bootstrap-tokenfield.min.js')
