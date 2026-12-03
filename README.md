@@ -99,7 +99,9 @@ python bookmarks/manage.py runserver
 Python packages in `requirements.txt`, the npm packages in `package.json`, the
 `python` and `node` base images in the `Dockerfile`, and the actions used in
 `.github/workflows`. PRs are labelled `renovate` plus `python`, `javascript`,
-`docker` or `github-actions`, and the test workflow runs on each one.
+`docker` or `github-actions`, and the test workflow runs on each one. Renovate
+rebases open PRs whenever `master` moves (`rebaseWhen: behind-base-branch`),
+so their test results always reflect the current `master`.
 
 - `renovate.json`: Renovate config.
 - `.github/workflows/renovate.yml`: runs Renovate daily at 14:20 UTC (3:20am NZDT / 2:20am NZST),
