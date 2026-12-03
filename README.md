@@ -92,3 +92,26 @@ python bookmarks/manage.py migrate
 python bookmarks/manage.py collectstatic
 python bookmarks/manage.py runserver
 ```
+
+## Dependency updates
+
+[Renovate](https://docs.renovatebot.com/) opens a PR for each new version of the
+Python packages in `requirements.txt`, the npm packages in `package.json`, the
+`python` and `node` base images in the `Dockerfile`, and the actions used in
+`.github/workflows`. PRs are labelled `renovate` plus `python`, `javascript`,
+`docker` or `github-actions`, and the test workflow runs on each one.
+
+- `renovate.json`: Renovate config.
+- `.github/workflows/renovate.yml`: runs Renovate daily at 14:20 UTC (3:20am NZDT / 2:20am NZST),
+  or on demand from Actions > Renovate > Run workflow. It needs a classic PAT with
+  `repo` scope in the `RENOVATE_TOKEN` secret; PRs opened with the built-in
+  `GITHUB_TOKEN` wouldn't trigger the test workflow.
+
+To review the open PRs, run `/analyse-renovate-prs` in Claude Code
+(`.claude/skills/analyse-renovate-prs`). It researches each update against how
+the app uses the package, posts an impact analysis comment, and labels the PR
+`safe`, `caution`, `risky` or `dangerous`.
+
+Closing a Renovate PR without merging tells Renovate to ignore that version (or
+that major, for a major update). To hold a package back permanently, add an
+`allowedVersions` package rule to `renovate.json`.
