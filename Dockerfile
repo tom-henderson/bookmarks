@@ -1,6 +1,6 @@
 # Base image with python dependencies
 # Django 6.1+ requires SQLite >= 3.37.0; bookworm ships 3.40 (bullseye only 3.34).
-FROM python:3.12-slim-bookworm as base
+FROM python:3.15-slim-bookworm as base
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 RUN apt-get update && \
