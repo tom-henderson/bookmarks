@@ -1,6 +1,6 @@
 # Base image with python dependencies
-# Django 6.1+ requires SQLite >= 3.37.0; bookworm ships 3.40 (bullseye only 3.34).
-FROM python:3.15-slim-bookworm as base
+# Django 6.1+ requires SQLite >= 3.37.0; trixie ships 3.46 (bullseye only 3.34).
+FROM python:3.15-slim-trixie as base
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 RUN apt-get update && \
@@ -11,7 +11,7 @@ COPY requirements.txt /requirements.txt
 RUN pip install --no-cache-dir -r /requirements.txt
 
 # Fetch node modules
-FROM node:26-bullseye-slim as node
+FROM node:26-trixie-slim as node
 COPY package.json package-lock.json /
 RUN npm ci --no-audit --no-fund
 
