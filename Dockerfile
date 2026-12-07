@@ -4,6 +4,7 @@ FROM python:3.15-slim-trixie as base
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 RUN apt-get update && \
+    apt-get -y upgrade && \
     apt-get -y --no-install-recommends install \
         git && \
     rm -rf /var/lib/apt/lists/*
