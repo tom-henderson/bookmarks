@@ -56,7 +56,7 @@ jobs:
           docker push ${IMAGE_ID}:${VERSION}
 
       - name: Create git tag
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           TAG_NAME: "${{ inputs.image-name }}-${{ steps.version.outputs.version }}"
         with:
