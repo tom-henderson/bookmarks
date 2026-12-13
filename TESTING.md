@@ -32,11 +32,13 @@ The test suite uses an in-memory SQLite database and MD5 password hashing for sp
 - Tag addition and retrieval via `django-taggit`
 - Case-insensitive tag deduplication (`TAGGIT_CASE_INSENSITIVE=True`)
 - String representation
+- `url_key` is set from `url` on every save
 
 **`BookmarkSignalTests`** — validates the post-save Slack webhook signal:
 - No HTTP call when `SLACK_WEBHOOK_URL` is not configured
 - HTTP call made with correct payload when webhook is configured
 - Signal fires only on create, not on update
+- No HTTP call when the bookmark has `skip_notify` set
 - Network exceptions are silenced and don't crash the save
 
 ### `bookmarks/tests/test_views.py`
@@ -100,6 +102,12 @@ Static files and npm package integration:
 - At least 12 month labels are generated for a full year
 - Queryset filters are respected (e.g. excluding private bookmarks)
 
+**`NormalizeUrlTests`** — the `normalize_url()` key used to find duplicate bookmarks:
+- Scheme, host case, `www.`, default port, fragment and trailing `/` are ignored
+- Path case and non-default ports are kept
+- Tracking parameters (`utm_*`, `fbclid`, `gclid`) are removed and the rest are sorted
+- URLs that are not http or https are returned unchanged
+
 ### `bookmarks/tests/test_management.py`
 
 **`ImportBookmarksCommandTests`** — the `importbookmarks` management command:
@@ -108,6 +116,16 @@ Static files and npm package integration:
 - Tags are added
 - An empty JSON array creates no bookmarks
 - A non-existent file path raises an exception
+
+### `bookmarks/tests/test_reconcilefreshrss.py`
+
+**`ReconcileFreshRSSTests`** — the `reconcilefreshrss` management command, with the FreshRSS API mocked:
+- Reports starred items that have no bookmark, and creates nothing without `--apply`
+- Logs in with `ClientLogin` and reads the starred stream with the returned token
+- Follows `continuation` pages
+- `--apply` creates the missing bookmarks, tagged `star-date-approx`, without a Slack post
+- Running `--apply` twice creates each bookmark once
+- A failed login or a missing environment variable raises `CommandError`
 
 ### `bookmarks/tests/test_remote_user.py`
 
@@ -147,6 +165,14 @@ Static files and npm package integration:
 - Each tag has `name`, `slug`, and `num_items` fields
 - `num_items` counts correctly across multiple bookmarks
 - Tags are sorted alphabetically
+
+**`APISaveBookmarkTests`** — `POST /api/bookmarks/`:
+- Creates a bookmark with all fields and returns 201; `tags` and `date_added` are optional
+- Returns 200 and leaves the existing bookmark unchanged for the same page in a different URL form
+- Matches bookmarks created outside the API
+- Returns 401 without a token, including for a logged-in session
+- Returns 400 for an invalid URL and 405 for GET
+- Posts to Slack by default, and not when `notify` is false
 
 ## CI Workflows
 

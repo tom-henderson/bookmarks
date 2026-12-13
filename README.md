@@ -94,6 +94,28 @@ If the app runs behind a proxy with forward authentication, route
 `/api/bookmarks/` around it. The token is the only credential on that path,
 so serve it over HTTPS only.
 
+## Checking FreshRSS stars against bookmarks
+
+`reconcilefreshrss` lists the articles starred in FreshRSS that have no
+bookmark. It reads the starred stream through the FreshRSS Google Reader API
+and changes nothing unless `--apply` is given.
+
+| Variable | Description |
+| --- | --- |
+| `FRESHRSS_URL` | Base URL of the FreshRSS instance, e.g. `https://rss.example.com`. |
+| `FRESHRSS_USER` | FreshRSS username. |
+| `FRESHRSS_API_PASSWORD` | The user's API password (FreshRSS > Settings > Profile). |
+
+```bash
+python manage.py reconcilefreshrss            # report only
+python manage.py reconcilefreshrss --apply    # create the missing bookmarks
+```
+
+`--apply` creates bookmarks without a Slack post, tagged `starred` (change it
+with `--tag`) and `star-date-approx`. FreshRSS does not expose when an article
+was starred, so `date_added` is the time of the run. Add `--private` to create
+them as private.
+
 ## Testing
 
 ```bash
