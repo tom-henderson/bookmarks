@@ -1,0 +1,8 @@
+{
+	"name": "Bookmarks Sync",
+	"author": "Tom Henderson",
+	"description": "Saves starred articles to a bookmarks app, with the time they were starred.",
+	"version": "1.0.0",
+	"entrypoint": "BookmarksSync",
+	"type": "user"
+}

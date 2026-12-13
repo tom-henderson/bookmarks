@@ -1,0 +1,51 @@
+<?php
+	declare(strict_types=1);
+	/** @var BookmarksSyncExtension $this */
+?>
+<form action="<?= _url('extension', 'configure', 'e', urlencode($this->getName())) ?>" method="post">
+	<input type="hidden" name="_csrf" value="<?= FreshRSS_Auth::csrfToken() ?>" />
+	<div class="form-group">
+		<label class="group-name" for="bookmarks_url">Bookmarks URL</label>
+		<div class="group-controls">
+			<input type="url" name="bookmarks_url" id="bookmarks_url" placeholder="https://bookmarks.example.com"
+				value="<?= htmlspecialchars($this->bookmarksUrl(), ENT_COMPAT, 'UTF-8') ?>">
+			<p class="help">Base URL of the bookmarks app. Starred articles are sent to <code>/api/bookmarks/</code>.</p>
+		</div>
+	</div>
+	<div class="form-group">
+		<label class="group-name" for="api_token">API token</label>
+		<div class="group-controls">
+			<input type="password" name="api_token" id="api_token" autocomplete="off"
+				placeholder="<?= $this->hasApiToken() ? 'Saved. Leave empty to keep it.' : '' ?>">
+			<p class="help">Create one with <code>python manage.py drf_create_token &lt;username&gt;</code>.</p>
+		</div>
+	</div>
+	<div class="form-group">
+		<label class="group-name" for="tags">Tags</label>
+		<div class="group-controls">
+			<input type="text" name="tags" id="tags"
+				value="<?= htmlspecialchars($this->tags(), ENT_COMPAT, 'UTF-8') ?>">
+			<p class="help">Comma-separated tags for new bookmarks.</p>
+		</div>
+	</div>
+	<div class="form-group">
+		<label class="group-name" for="private">Private</label>
+		<div class="group-controls">
+			<input type="checkbox" name="private" id="private" value="1" <?= $this->isPrivate() ? 'checked' : '' ?>>
+		</div>
+	</div>
+	<div class="form-group">
+		<label class="group-name">Waiting to send</label>
+		<div class="group-controls">
+			<p><?= $this->pendingCount() ?></p>
+			<p class="help">Starred articles not yet saved. They are retried after each feed refresh, and when this form is saved.</p>
+		</div>
+	</div>
+
+	<div class="form-group form-actions">
+		<div class="group-controls">
+			<button type="submit" class="btn btn-important"><?= _t('gen.action.submit') ?></button>
+			<button type="reset" class="btn"><?= _t('gen.action.cancel') ?></button>
+		</div>
+	</div>
+</form>
