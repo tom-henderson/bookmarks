@@ -65,6 +65,35 @@ session created from the header is replaced with that user.
 > directly, or any route forwards client headers unchanged, anyone can log in
 > as any user, including an admin.
 
+## Saving bookmarks through the API
+
+`POST /api/bookmarks/` creates a bookmark unless the same page is already
+bookmarked. It returns `201` with the new bookmark, or `200` with the existing
+bookmark unchanged. Two URLs are the same page when they differ only in
+scheme, host case, a leading `www.`, the default port, the fragment, a
+trailing `/`, tracking parameters (`utm_*`, `fbclid`, `gclid`) or query order.
+
+The endpoint accepts only token authentication. Create a token for a user with:
+
+```bash
+python manage.py drf_create_token <username>
+```
+
+```bash
+curl -X POST https://bookmarks.example.com/api/bookmarks/ \
+  -H "Authorization: Token <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://example.com/post", "title": "A post", "tags": ["starred"],
+       "date_added": "2026-12-13T09:30:00Z", "private": false, "notify": true}'
+```
+
+Only `url` is required. `date_added` defaults to now. `notify: false` creates
+the bookmark without the Slack post.
+
+If the app runs behind a proxy with forward authentication, route
+`/api/bookmarks/` around it. The token is the only credential on that path,
+so serve it over HTTPS only.
+
 ## Testing
 
 ```bash
