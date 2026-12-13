@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from bookmarks.models import Bookmark
-from bookmarks.utils import build_activity_chart
+from bookmarks.utils import build_activity_chart, normalize_url
 
 
 def _all_real_days(result):
@@ -218,3 +218,48 @@ class BuildActivityChartTests(TestCase):
         # The out-of-range date should not appear
         out_of_range = self._get_day_for_date(result, prev_year_date)
         self.assertIsNone(out_of_range)
+
+
+class NormalizeUrlTests(TestCase):
+    def test_http_and_https_give_the_same_key(self):
+        self.assertEqual(
+            normalize_url('http://example.com/post'),
+            normalize_url('https://example.com/post'),
+        )
+
+    def test_host_case_and_www_prefix_are_ignored(self):
+        self.assertEqual(
+            normalize_url('https://WWW.Example.com/post'),
+            normalize_url('https://example.com/post'),
+        )
+
+    def test_path_case_is_kept(self):
+        self.assertNotEqual(
+            normalize_url('https://example.com/Post'),
+            normalize_url('https://example.com/post'),
+        )
+
+    def test_trailing_slash_and_fragment_are_ignored(self):
+        self.assertEqual(
+            normalize_url('https://example.com/post/#comments'),
+            normalize_url('https://example.com/post'),
+        )
+
+    def test_default_port_is_ignored_and_other_ports_are_kept(self):
+        self.assertEqual(normalize_url('https://example.com:443/a'), 'example.com/a')
+        self.assertEqual(normalize_url('https://example.com:8443/a'), 'example.com:8443/a')
+
+    def test_tracking_parameters_are_removed(self):
+        self.assertEqual(
+            normalize_url('https://example.com/post?utm_source=rss&UTM_Medium=x&fbclid=1&gclid=2'),
+            'example.com/post',
+        )
+
+    def test_other_query_parameters_are_kept_in_sorted_order(self):
+        self.assertEqual(
+            normalize_url('https://example.com/post?b=2&a=1&utm_source=rss'),
+            normalize_url('https://example.com/post?a=1&b=2'),
+        )
+
+    def test_non_http_url_is_returned_unchanged(self):
+        self.assertEqual(normalize_url(' mailto:me@example.com '), 'mailto:me@example.com')

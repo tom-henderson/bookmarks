@@ -69,6 +69,17 @@ class BookmarkModelTests(TestCase):
         result = str(b)
         self.assertIsInstance(result, str)
 
+    def test_url_key_is_set_from_url_on_save(self):
+        b = Bookmark.objects.create(url='http://www.example.com/post/?utm_source=rss')
+        self.assertEqual(b.url_key, 'example.com/post')
+
+    def test_url_key_follows_url_changes(self):
+        b = Bookmark.objects.create(url='https://example.com/old')
+        b.url = 'https://example.com/new'
+        b.save()
+        b.refresh_from_db()
+        self.assertEqual(b.url_key, 'example.com/new')
+
 
 class BookmarkSignalTests(TestCase):
     def test_no_notification_when_no_webhook_url(self):

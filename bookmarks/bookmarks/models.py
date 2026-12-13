@@ -9,6 +9,8 @@ from taggit.managers import TaggableManager
 
 import requests
 
+from .utils import normalize_url
+
 
 class Bookmark(models.Model):
     title = models.CharField(max_length=200, blank=True, null=True)
@@ -17,6 +19,11 @@ class Bookmark(models.Model):
     tags = TaggableManager(blank=True)
     private = models.BooleanField(default=False)
     url = models.URLField(max_length=500)
+    url_key = models.CharField(max_length=500, db_index=True, editable=False, default='')
+
+    def save(self, *args, **kwargs):
+        self.url_key = normalize_url(self.url)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return "{}: {} [{}]".format(

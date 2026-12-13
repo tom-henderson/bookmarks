@@ -1,7 +1,45 @@
 from datetime import datetime, timedelta
 from calendar import month_abbr
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from django.db.models import Count
 from django.db.models.functions import TruncDate
+
+
+TRACKING_QUERY_PARAMS = {'fbclid', 'gclid'}
+DEFAULT_PORTS = {'http': 80, 'https': 443}
+
+
+def normalize_url(url):
+    """
+    Return a key that is equal for URLs that point at the same page.
+
+    The key ignores the scheme (http or https), case in the host, a leading
+    "www.", the default port, the fragment, a trailing "/", tracking query
+    parameters (utm_*, fbclid, gclid) and the order of the query parameters.
+    URLs that are not http or https are returned stripped and otherwise
+    unchanged.
+    """
+    url = (url or '').strip()
+    parts = urlsplit(url)
+    scheme = parts.scheme.lower()
+    if scheme not in DEFAULT_PORTS or not parts.hostname:
+        return url
+
+    host = parts.hostname.lower().removeprefix('www.')
+    if parts.port and parts.port != DEFAULT_PORTS[scheme]:
+        host = '{}:{}'.format(host, parts.port)
+
+    query = sorted(
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if not key.lower().startswith('utm_')
+        and key.lower() not in TRACKING_QUERY_PARAMS
+    )
+
+    key = host + parts.path.rstrip('/')
+    if query:
+        key += '?' + urlencode(query)
+    return key
 
 
 def build_activity_chart(queryset, start_date, activity_dict=None):
