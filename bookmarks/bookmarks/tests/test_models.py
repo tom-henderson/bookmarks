@@ -107,6 +107,14 @@ class BookmarkSignalTests(TestCase):
             mock_post.assert_called_once()
 
     @override_settings(SLACK_WEBHOOK_URL='https://hooks.slack.com/test')
+    def test_no_notification_when_skip_notify_is_set(self):
+        with patch('bookmarks.models.requests.post') as mock_post:
+            b = Bookmark(url='https://example.com', title='Test')
+            b.skip_notify = True
+            b.save()
+            mock_post.assert_not_called()
+
+    @override_settings(SLACK_WEBHOOK_URL='https://hooks.slack.com/test')
     def test_notification_failure_does_not_crash(self):
         with patch('bookmarks.models.requests.post', side_effect=Exception('network error')):
             # Should not raise — signal silences exceptions

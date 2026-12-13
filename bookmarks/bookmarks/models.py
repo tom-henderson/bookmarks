@@ -39,6 +39,8 @@ def bookmark_pre_save_handler(sender, instance, created, *args, **kwargs):
     if created:
         if not hasattr(settings, 'SLACK_WEBHOOK_URL'):
             return
+        if getattr(instance, 'skip_notify', False):
+            return
 
         payload = {
             'channel': "#bookmarks-dev",
