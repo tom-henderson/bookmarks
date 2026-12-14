@@ -22,6 +22,21 @@ The star time is the time FreshRSS receives the star. A client that syncs later,
 ## Install
 
 1. Copy `xExtension-BookmarksSync` into the FreshRSS `extensions` directory. For the Docker image, that is `/var/www/FreshRSS/extensions/`.
+
+   The bookmarks image also contains the extension, at `/freshrss/xExtension-BookmarksSync`. With Docker Engine 28.1+ and Compose 2.35+, FreshRSS can mount it from there, which keeps the extension at the same version as the API:
+
+   ```yaml
+   services:
+     freshrss:
+       volumes:
+         - type: image
+           source: ghcr.io/tom-henderson/bookmarks/bookmarks:<version>
+           target: /var/www/FreshRSS/extensions/xExtension-BookmarksSync
+           image:
+             subpath: freshrss/xExtension-BookmarksSync
+   ```
+
+   The mount is read-only, which the extension doesn't mind: its queue is in the FreshRSS `data` directory. A new version takes effect when the FreshRSS container is recreated.
 2. In the bookmarks app, create a token: `python manage.py drf_create_token <username>`.
 3. In FreshRSS, go to Settings > Extensions, enable **Bookmarks Sync**, and open its settings:
    - **Bookmarks URL**: the base URL of the bookmarks app, e.g. `https://bookmarks.example.com`. Use `https`: a redirect from `http` is not followed.

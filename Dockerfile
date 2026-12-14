@@ -38,6 +38,10 @@ ENV BUILD_COMMIT=${BUILD_COMMIT}
 ENV SQLITE_DATABASE_PATH=/data/db.sqlite3
 COPY --from=staticfiles /app /app
 COPY entrypoint.sh /entrypoint.sh
+# The FreshRSS extension isn't used by the app. FreshRSS mounts this folder from
+# the image (a compose image volume with image.subpath), so the extension always
+# matches the API of the same version. See integrations/freshrss.
+COPY integrations/freshrss/xExtension-BookmarksSync /freshrss/xExtension-BookmarksSync
 RUN chmod +x /entrypoint.sh && \
     mkdir /data
 EXPOSE 8000
