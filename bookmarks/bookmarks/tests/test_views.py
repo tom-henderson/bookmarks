@@ -220,6 +220,59 @@ class BookmarkCreateViewTests(TestCase):
         self.assertIn('url', response.context['form'].errors)
 
 
+class BookmarkCreateDuplicateTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('testuser', 'test@example.com', 'password')
+        self.client.force_login(self.user)
+        self.existing = _make_bookmark('https://example.com/article', 'Article')
+
+    def test_bookmarklet_url_already_bookmarked_redirects_to_edit(self):
+        response = self.client.get(
+            reverse('bookmark_create') + '?url=http://www.example.com/article/%3Futm_source%3Drss')
+        self.assertRedirects(
+            response, reverse('bookmark_update', kwargs={'pk': self.existing.pk}),
+            fetch_redirect_response=False)
+
+    def test_redirect_keeps_next(self):
+        response = self.client.get(
+            reverse('bookmark_create'),
+            {'url': 'https://example.com/article', 'next': 'https://example.com/article'})
+        self.assertEqual(
+            response['Location'],
+            reverse('bookmark_update', kwargs={'pk': self.existing.pk})
+            + '?next=https%3A%2F%2Fexample.com%2Farticle')
+
+    def test_redirect_shows_message(self):
+        response = self.client.get(
+            reverse('bookmark_create'), {'url': 'https://example.com/article'}, follow=True)
+        self.assertContains(response, 'This page is already bookmarked.')
+
+    def test_new_url_shows_form(self):
+        response = self.client.get(reverse('bookmark_create'), {'url': 'https://example.com/other'})
+        self.assertEqual(response.status_code, 200)
+
+    def test_post_of_bookmarked_page_is_refused(self):
+        response = self.client.post(reverse('bookmark_create'), {
+            'url': 'https://example.com/article/',
+            'title': 'Again',
+            'tags': '',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Bookmark.objects.count(), 1)
+        self.assertEqual(response.context['form'].errors['url'][0],
+                         'This page is already bookmarked (bookmark {}, Article).'.format(self.existing.pk))
+        self.assertContains(response, 'This page is already bookmarked')
+
+    def test_edit_to_bookmarked_page_is_refused(self):
+        other = _make_bookmark('https://example.com/other', 'Other')
+        response = self.client.post(
+            reverse('bookmark_update', kwargs={'pk': other.pk}),
+            {'url': 'https://example.com/article', 'title': 'Other', 'tags': ''})
+        self.assertEqual(response.status_code, 200)
+        other.refresh_from_db()
+        self.assertEqual(other.url, 'https://example.com/other')
+
+
 class BookmarkUpdateViewTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user('testuser', 'test@example.com', 'password')

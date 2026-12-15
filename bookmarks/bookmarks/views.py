@@ -2,7 +2,11 @@ import os
 import re
 import importlib.metadata
 
-from django.shortcuts import render, get_object_or_404
+from urllib.parse import urlencode
+
+from django.contrib import messages
+from django.shortcuts import render, get_object_or_404, redirect
+from django.urls import reverse
 from django.views.generic import FormView
 from django.views.generic import TemplateView, ListView
 from django.views.generic import CreateView, UpdateView
@@ -119,6 +123,19 @@ class BookmarkCreate(LoginRequiredMixin, NextOnSuccessMixin, CreateView):
     template_name = 'form_view.html'
     form_class = BookmarkForm
     success_url = '/'
+
+    def get(self, request, *args, **kwargs):
+        # The bookmarklet opens this page with ?url=. If that page is
+        # already bookmarked, edit the existing bookmark instead.
+        url = request.GET.get('url')
+        existing = Bookmark.objects.for_url(url).first() if url else None
+        if existing is not None:
+            messages.info(request, 'This page is already bookmarked.')
+            target = reverse('bookmark_update', kwargs={'pk': existing.pk})
+            if request.GET.get('next'):
+                target += '?' + urlencode({'next': request.GET['next']})
+            return redirect(target)
+        return super().get(request, *args, **kwargs)
 
     def get_initial(self):
         initial = {

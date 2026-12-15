@@ -10,6 +10,14 @@
 
 {% include "bookmarks/navbar.html" %}
 
+{% if messages %}
+<div class="container">
+  {% for message in messages %}
+  <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}">{{ message }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+
 {% block content %}{% endblock %}
 
 {% include "bookmarks/tail.html" %}
