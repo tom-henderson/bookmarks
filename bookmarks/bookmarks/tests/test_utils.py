@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from bookmarks.models import Bookmark
-from bookmarks.utils import build_activity_chart
+from bookmarks.utils import build_activity_chart, normalize_url
 
 
 def _all_real_days(result):
@@ -218,3 +218,97 @@ class BuildActivityChartTests(TestCase):
         # The out-of-range date should not appear
         out_of_range = self._get_day_for_date(result, prev_year_date)
         self.assertIsNone(out_of_range)
+
+
+class NormalizeUrlTests(TestCase):
+    def assertSamePage(self, a, b):
+        self.assertEqual(normalize_url(a), normalize_url(b))
+
+    def assertDifferentPage(self, a, b):
+        self.assertNotEqual(normalize_url(a), normalize_url(b))
+
+    def test_key_has_no_scheme(self):
+        self.assertEqual(normalize_url('https://example.com/a/b'), 'example.com/a/b')
+
+    def test_http_and_https_are_the_same_page(self):
+        self.assertSamePage('http://example.com/a', 'https://example.com/a')
+
+    def test_scheme_and_host_case_ignored(self):
+        self.assertSamePage('HTTPS://Example.COM/a', 'https://example.com/a')
+
+    def test_www_is_a_different_host(self):
+        self.assertDifferentPage('https://www.example.com/a', 'https://example.com/a')
+        self.assertEqual(normalize_url('https://WWW.Example.com/a'), 'www.example.com/a')
+
+    def test_trailing_dot_on_host_ignored(self):
+        self.assertSamePage('https://example.com./a', 'https://example.com/a')
+
+    def test_default_port_ignored(self):
+        self.assertSamePage('https://example.com:443/a', 'https://example.com/a')
+        self.assertSamePage('http://example.com:80/a', 'http://example.com/a')
+
+    def test_other_port_kept(self):
+        self.assertDifferentPage('https://example.com:8443/a', 'https://example.com/a')
+
+    def test_credentials_ignored(self):
+        self.assertSamePage('https://user:pw@example.com/a', 'https://example.com/a')
+
+    def test_trailing_slash_ignored(self):
+        self.assertSamePage('https://example.com/a/', 'https://example.com/a')
+        self.assertSamePage('https://example.com/', 'https://example.com')
+
+    def test_path_case_kept(self):
+        self.assertDifferentPage('https://example.com/About', 'https://example.com/about')
+
+    def test_percent_escape_case_ignored(self):
+        self.assertSamePage('https://example.com/a%7eb', 'https://example.com/a%7Eb')
+
+    def test_fragment_ignored(self):
+        self.assertSamePage('https://example.com/a#section-2', 'https://example.com/a')
+
+    def test_route_fragments_kept(self):
+        self.assertDifferentPage('https://example.com/#/inbox', 'https://example.com/#/sent')
+        self.assertDifferentPage('https://example.com/#!/a', 'https://example.com/#!/b')
+
+    def test_tracking_params_ignored(self):
+        self.assertSamePage(
+            'https://example.com/a?utm_source=rss&UTM_Medium=feed&fbclid=x&gclid=y&mc_cid=z',
+            'https://example.com/a',
+        )
+
+    def test_other_params_kept(self):
+        self.assertDifferentPage('https://example.com/a?id=1', 'https://example.com/a?id=2')
+        self.assertDifferentPage('https://example.com/a?id=1', 'https://example.com/a')
+
+    def test_param_order_ignored(self):
+        self.assertSamePage('https://example.com/a?b=2&a=1', 'https://example.com/a?a=1&b=2')
+
+    def test_tracking_params_removed_from_mixed_query(self):
+        self.assertSamePage(
+            'https://example.com/watch?utm_source=x&v=abc',
+            'https://example.com/watch?v=abc',
+        )
+
+    def test_repeated_params_kept(self):
+        self.assertDifferentPage('https://example.com/?t=a&t=b', 'https://example.com/?t=a')
+
+    def test_blank_param_kept(self):
+        self.assertDifferentPage('https://example.com/?print', 'https://example.com/')
+
+    def test_ipv6_host(self):
+        self.assertEqual(normalize_url('http://[::1]:8000/a'), '[::1]:8000/a')
+
+    def test_surrounding_whitespace_ignored(self):
+        self.assertSamePage('  https://example.com/a \n', 'https://example.com/a')
+
+    def test_other_schemes_unchanged(self):
+        self.assertEqual(normalize_url('mailto:me@example.com'), 'mailto:me@example.com')
+        self.assertEqual(normalize_url('ftp://Example.com/a/'), 'ftp://Example.com/a/')
+
+    def test_unparseable_urls_do_not_raise(self):
+        self.assertEqual(normalize_url('http://[::1'), 'http://[::1')
+        self.assertEqual(normalize_url('http://example.com:port/'), 'http://example.com:port/')
+
+    def test_empty(self):
+        self.assertEqual(normalize_url(''), '')
+        self.assertEqual(normalize_url(None), '')

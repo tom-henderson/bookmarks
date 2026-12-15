@@ -1,7 +1,82 @@
 from datetime import datetime, timedelta
 from calendar import month_abbr
+import re
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from django.db.models import Count
 from django.db.models.functions import TruncDate
+
+
+DEFAULT_PORTS = {'http': 80, 'https': 443}
+
+# Query parameters that only track where a click came from. They never change
+# which page a URL points at.
+TRACKING_PARAMS = {
+    'fbclid', 'gclid', 'dclid', 'msclkid', 'igshid',
+    'mc_cid', 'mc_eid', '_hsenc', '_hsmi',
+}
+
+_PERCENT_ESCAPE = re.compile(r'%[0-9a-fA-F]{2}')
+
+
+def _is_tracking_param(name):
+    name = name.lower()
+    return name.startswith('utm_') or name in TRACKING_PARAMS
+
+
+def normalize_url(url):
+    """
+    Return a key that is the same for URLs that point at the same page.
+
+    The key is for comparing URLs, not for following: it has no scheme.
+    For http and https URLs it ignores:
+
+    - the scheme, so http and https are the same page
+    - the case of the host, a trailing "." on it and the default port
+    - a username and password in the URL
+    - a trailing "/" on the path
+    - the case of percent escapes ("%7e" and "%7E")
+    - tracking query parameters (utm_* and the TRACKING_PARAMS names)
+    - the order of the query parameters
+    - the fragment, unless it is a route ("#!..." or "#/..."), as used by
+      some single page sites
+
+    The host is otherwise kept as it is: "www.example.com" and "example.com"
+    can be different sites. The path keeps its case, because servers treat it
+    as case sensitive.
+    Any other URL, or one that cannot be parsed, is returned stripped of
+    surrounding whitespace and otherwise unchanged. This never raises.
+    """
+    url = (url or '').strip()
+    try:
+        parts = urlsplit(url)
+        scheme = parts.scheme.lower()
+        host = parts.hostname
+        port = parts.port
+    except ValueError:
+        return url
+    if scheme not in DEFAULT_PORTS or not host:
+        return url
+
+    host = host.rstrip('.')
+    if ':' in host:
+        host = '[{}]'.format(host)  # IPv6
+    if port and port != DEFAULT_PORTS[scheme]:
+        host = '{}:{}'.format(host, port)
+
+    path = _PERCENT_ESCAPE.sub(lambda m: m.group(0).upper(), parts.path)
+    key = host + path.rstrip('/')
+
+    query = sorted(
+        (name, value)
+        for name, value in parse_qsl(parts.query, keep_blank_values=True)
+        if not _is_tracking_param(name)
+    )
+    if query:
+        key += '?' + urlencode(query)
+
+    if parts.fragment.startswith(('!', '/')):
+        key += '#' + parts.fragment
+    return key
 
 
 def build_activity_chart(queryset, start_date, activity_dict=None):

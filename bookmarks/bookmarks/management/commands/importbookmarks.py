@@ -25,15 +25,25 @@ class Command(BaseCommand):
             u"Found {} bookmarks".format(len(data))
         )
 
+        skipped = 0
         for bookmark in data:
-            self.log_message(u"{}".format(bookmark['title']))
-            b = Bookmark(
+            b, created = Bookmark.objects.get_or_create_for_url(
+                bookmark['url'],
                 title=bookmark['title'],
                 description=bookmark['description'],
                 date_added=bookmark['date_added'],
                 private=bookmark['private'],
-                url=bookmark['url']
             )
-            b.save()
+            if not created:
+                skipped += 1
+                self.log_message(u"{} (already bookmarked as {})".format(
+                    bookmark['title'], b.pk))
+                continue
+            self.log_message(u"{}".format(bookmark['title']))
             for tag in bookmark['tags']:
                 b.tags.add(tag)
+
+        if skipped:
+            self.log_message(
+                u"Skipped {} bookmarks of pages that were already bookmarked".format(skipped)
+            )
