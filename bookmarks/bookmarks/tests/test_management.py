@@ -84,7 +84,7 @@ class ImportBookmarksCommandTests(TestCase):
 
 class ImportBookmarksDuplicateTests(ImportBookmarksCommandTests):
     def test_import_skips_page_already_bookmarked(self):
-        existing = Bookmark.objects.create(url='http://www.first.example.com/', title='Mine')
+        existing = Bookmark.objects.create(url='http://first.example.com/', title='Mine')
         call_command('importbookmarks', self._write(SAMPLE_DATA), stdout=StringIO())
         self.assertEqual(Bookmark.objects.count(), 2)
         existing.refresh_from_db()
@@ -110,12 +110,12 @@ class FindDuplicatesCommandTests(TestCase):
 
     def test_lists_each_group(self):
         a1 = Bookmark.objects.create(url='https://example.com/a')
-        a2 = Bookmark.objects.create(url='http://www.example.com/a/')
+        a2 = Bookmark.objects.create(url='http://example.com/a/')
         Bookmark.objects.create(url='https://example.com/b')
         out = self._run()
         self.assertIn('example.com/a\n', out)
         self.assertIn('  {}  '.format(a1.pk), out)
-        self.assertIn('http://www.example.com/a/', out)
+        self.assertIn('http://example.com/a/', out)
         self.assertNotIn('example.com/b', out)
         self.assertIn('1 pages are bookmarked more than once.', out)
 
@@ -135,5 +135,5 @@ class BackfillUrlKeyMigrationTests(TestCase):
         migration.backfill_url_key(apps, None)
         a.refresh_from_db()
         b.refresh_from_db()
-        self.assertEqual(a.url_key, 'example.com/a')
+        self.assertEqual(a.url_key, 'www.example.com/a')
         self.assertEqual(b.url_key, 'example.com/b')

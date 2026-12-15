@@ -31,8 +31,7 @@ def normalize_url(url):
     For http and https URLs it ignores:
 
     - the scheme, so http and https are the same page
-    - the case of the host, a leading "www.", a trailing "." and the
-      default port
+    - the case of the host, a trailing "." on it and the default port
     - a username and password in the URL
     - a trailing "/" on the path
     - the case of percent escapes ("%7e" and "%7E")
@@ -41,7 +40,9 @@ def normalize_url(url):
     - the fragment, unless it is a route ("#!..." or "#/..."), as used by
       some single page sites
 
-    The path keeps its case, because servers treat it as case sensitive.
+    The host is otherwise kept as it is: "www.example.com" and "example.com"
+    can be different sites. The path keeps its case, because servers treat it
+    as case sensitive.
     Any other URL, or one that cannot be parsed, is returned stripped of
     surrounding whitespace and otherwise unchanged. This never raises.
     """
@@ -56,7 +57,7 @@ def normalize_url(url):
     if scheme not in DEFAULT_PORTS or not host:
         return url
 
-    host = host.rstrip('.').removeprefix('www.')
+    host = host.rstrip('.')
     if ':' in host:
         host = '[{}]'.format(host)  # IPv6
     if port and port != DEFAULT_PORTS[scheme]:

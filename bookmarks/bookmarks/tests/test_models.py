@@ -107,7 +107,7 @@ class BookmarkSignalTests(TestCase):
 class BookmarkUrlKeyTests(TestCase):
     def test_url_key_set_on_create(self):
         b = Bookmark.objects.create(url='https://www.example.com/a/?utm_source=x')
-        self.assertEqual(b.url_key, 'example.com/a')
+        self.assertEqual(b.url_key, 'www.example.com/a')
 
     def test_url_key_follows_url_change(self):
         b = Bookmark.objects.create(url='https://example.com/a')
@@ -133,7 +133,7 @@ class BookmarkUrlKeyTests(TestCase):
 class BookmarkForUrlTests(TestCase):
     def test_finds_same_page_in_another_form(self):
         b = Bookmark.objects.create(url='https://example.com/a')
-        self.assertEqual(list(Bookmark.objects.for_url('http://www.example.com/a/#top')), [b])
+        self.assertEqual(list(Bookmark.objects.for_url('http://Example.com/a/#top')), [b])
 
     def test_ignores_other_pages(self):
         Bookmark.objects.create(url='https://example.com/a')
@@ -158,7 +158,7 @@ class GetOrCreateForUrlTests(TestCase):
     def test_returns_existing_unchanged(self):
         original = Bookmark.objects.create(url='https://example.com/a', title='Original')
         b, created = Bookmark.objects.get_or_create_for_url(
-            'http://www.example.com/a/?utm_source=rss', title='New')
+            'http://example.com/a/?utm_source=rss', title='New')
         self.assertFalse(created)
         self.assertEqual(b, original)
         b.refresh_from_db()
@@ -199,7 +199,7 @@ class BookmarkCleanTests(TestCase):
     def test_new_bookmark_of_bookmarked_page_is_refused(self):
         Bookmark.objects.create(url='https://example.com/a')
         with self.assertRaises(ValidationError) as cm:
-            Bookmark(url='http://www.example.com/a/').full_clean()
+            Bookmark(url='http://example.com/a/').full_clean()
         self.assertEqual(cm.exception.error_dict['url'][0].code, 'duplicate')
 
     def test_editing_a_bookmark_is_valid(self):

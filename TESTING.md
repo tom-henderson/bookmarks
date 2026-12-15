@@ -112,8 +112,8 @@ Static files and npm package integration:
 - Queryset filters are respected (e.g. excluding private bookmarks)
 
 **`NormalizeUrlTests`**: the `normalize_url()` key:
-- Ignores scheme, host case, `www.`, trailing `.` on the host, default port, credentials, trailing `/`, percent-escape case, plain fragments, tracking parameters and query order
-- Keeps path case, other ports, route fragments (`#!`, `#/`), other, repeated and blank query parameters
+- Ignores scheme, host case, trailing `.` on the host, default port, credentials, trailing `/`, percent-escape case, plain fragments, tracking parameters and query order
+- Keeps `www.` (a different host), path case, other ports, route fragments (`#!`, `#/`), other, repeated and blank query parameters
 - Leaves other schemes unchanged and never raises on unparseable URLs
 
 ### `bookmarks/tests/test_management.py`

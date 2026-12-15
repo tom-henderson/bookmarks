@@ -228,7 +228,7 @@ class BookmarkCreateDuplicateTests(TestCase):
 
     def test_bookmarklet_url_already_bookmarked_redirects_to_edit(self):
         response = self.client.get(
-            reverse('bookmark_create') + '?url=http://www.example.com/article/%3Futm_source%3Drss')
+            reverse('bookmark_create') + '?url=http://example.com/article/%3Futm_source%3Drss')
         self.assertRedirects(
             response, reverse('bookmark_update', kwargs={'pk': self.existing.pk}),
             fetch_redirect_response=False)

@@ -83,7 +83,7 @@ If the page is already bookmarked, the bookmarklet opens the existing bookmark f
 
 ## Duplicate bookmarks
 
-Two URLs are the same page when `normalize_url()` (`bookmarks/bookmarks/utils.py`) gives them the same key. It ignores, for example, `http` vs `https`, `www.`, a trailing `/`, the fragment, `utm_*` and other tracking parameters, and the order of query parameters. Each bookmark stores its key in `url_key`.
+Two URLs are the same page when `normalize_url()` (`bookmarks/bookmarks/utils.py`) gives them the same key. It ignores, for example, `http` vs `https`, a trailing `/`, the fragment, `utm_*` and other tracking parameters, and the order of query parameters. Each bookmark stores its key in `url_key`.
 
 - The add and edit forms and the admin refuse a URL whose page is already bookmarked (`Bookmark.clean()`).
 - Code that creates bookmarks should use `Bookmark.objects.get_or_create_for_url(url, **fields)`, which returns the existing bookmark unchanged if there is one. `importbookmarks` does this, so it skips pages that are already bookmarked.

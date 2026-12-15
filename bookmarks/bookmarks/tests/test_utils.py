@@ -236,11 +236,9 @@ class NormalizeUrlTests(TestCase):
     def test_scheme_and_host_case_ignored(self):
         self.assertSamePage('HTTPS://Example.COM/a', 'https://example.com/a')
 
-    def test_leading_www_ignored(self):
-        self.assertSamePage('https://www.example.com/a', 'https://example.com/a')
-
-    def test_www_only_removed_at_start(self):
-        self.assertEqual(normalize_url('https://wwwexample.com/'), 'wwwexample.com')
+    def test_www_is_a_different_host(self):
+        self.assertDifferentPage('https://www.example.com/a', 'https://example.com/a')
+        self.assertEqual(normalize_url('https://WWW.Example.com/a'), 'www.example.com/a')
 
     def test_trailing_dot_on_host_ignored(self):
         self.assertSamePage('https://example.com./a', 'https://example.com/a')
