@@ -79,6 +79,10 @@ The test suite uses an in-memory SQLite database and MD5 password hashing for sp
 - Valid credentials redirect; invalid credentials re-render the form
 - Logout redirects
 
+**`RobotsTxtTests`** — `/robots.txt`:
+- Served as `text/plain`
+- Disallows the admin, login/logout and bookmark form pages
+
 ### `bookmarks/tests/test_static.py`
 
 Static files and npm package integration:

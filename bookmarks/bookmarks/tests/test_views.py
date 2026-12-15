@@ -430,3 +430,16 @@ class AppVersionViewTests(TestCase):
         self.client.force_login(self.superuser)
         response = self.client.get(reverse('app_version'))
         self.assertEqual(response.context['title'], 'App Version')
+
+
+class RobotsTxtTests(TestCase):
+    def test_served_as_plain_text(self):
+        response = self.client.get('/robots.txt')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'text/plain')
+
+    def test_disallows_admin_and_forms(self):
+        content = self.client.get('/robots.txt').content.decode()
+        self.assertIn('User-agent: *', content)
+        for path in ('/admin/', '/login/', '/new/', '/edit/'):
+            self.assertIn('Disallow: {}'.format(path), content)
