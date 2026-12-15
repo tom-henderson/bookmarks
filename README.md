@@ -79,6 +79,22 @@ See [TESTING.md](TESTING.md) for full details on what is tested and how CI works
 javascript:(function($){url='http://127.0.0.1:8000/new/';url+='?url='+encodeURIComponent(window.location.href);url+='&title='+encodeURIComponent(document.title);url+='&description='+encodeURIComponent(''+(window.getSelection?window.getSelection():document.getSelection?document.getSelection():document.selection.createRange().text));window.open(url,"_self");})();
 ```
 
+If the page is already bookmarked, the bookmarklet opens the existing bookmark for editing instead.
+
+## Duplicate bookmarks
+
+Two URLs are the same page when `normalize_url()` (`bookmarks/bookmarks/utils.py`) gives them the same key. It ignores, for example, `http` vs `https`, `www.`, a trailing `/`, the fragment, `utm_*` and other tracking parameters, and the order of query parameters. Each bookmark stores its key in `url_key`.
+
+- The add and edit forms and the admin refuse a URL whose page is already bookmarked (`Bookmark.clean()`).
+- Code that creates bookmarks should use `Bookmark.objects.get_or_create_for_url(url, **fields)`, which returns the existing bookmark unchanged if there is one. `importbookmarks` does this, so it skips pages that are already bookmarked.
+- `Bookmark.save()` does not refuse duplicates yet. Bookmarks saved before this check may share a page: list them with
+
+  ```
+  python bookmarks/manage.py findduplicates
+  ```
+
+  Once they are cleaned up, a unique constraint on `url_key` will be added.
+
 ### Django 2.0
 
 Create python3 virtual environment

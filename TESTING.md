@@ -39,6 +39,13 @@ The test suite uses an in-memory SQLite database and MD5 password hashing for sp
 - Signal fires only on create, not on update
 - Network exceptions are silenced and don't crash the save
 
+**`BookmarkUrlKeyTests`**, **`BookmarkForUrlTests`**, **`GetOrCreateForUrlTests`**, **`BookmarkCleanTests`**: duplicate handling:
+- `url_key` is set on save, including `save(update_fields=['url'])`, and follows URL changes
+- `save()` itself still allows duplicates
+- `for_url()` finds the same page in another URL form, oldest first
+- `get_or_create_for_url()` creates a new page, returns an existing one unchanged (the oldest when there are already duplicates), and returns the winner when a unique constraint refuses a racing insert
+- `clean()` refuses a new bookmark, or an edit, that points at a page already bookmarked, but still allows editing a bookmark that was a duplicate before the check
+
 ### `bookmarks/tests/test_views.py`
 
 **`BookmarksListViewTests`** — the main list view (`/`):
@@ -62,6 +69,10 @@ The test suite uses an in-memory SQLite database and MD5 password hashing for sp
 - GET parameters (`url`, `title`, `description`) pre-fill form initial values
 - Valid POST creates a bookmark and redirects
 - Invalid/missing URL shows form errors
+
+**`BookmarkCreateDuplicateTests`**: duplicates in the forms:
+- `/new/?url=` for a bookmarked page redirects to its edit page, keeps `next`, and shows a message
+- Posting a bookmarked page to the add or edit form is refused with a visible error
 
 **`BookmarkUpdateViewTests`** — edit bookmark form (`/edit/<pk>/`):
 - Redirects anonymous users to login
@@ -100,6 +111,11 @@ Static files and npm package integration:
 - At least 12 month labels are generated for a full year
 - Queryset filters are respected (e.g. excluding private bookmarks)
 
+**`NormalizeUrlTests`**: the `normalize_url()` key:
+- Ignores scheme, host case, `www.`, trailing `.` on the host, default port, credentials, trailing `/`, percent-escape case, plain fragments, tracking parameters and query order
+- Keeps path case, other ports, route fragments (`#!`, `#/`), other, repeated and blank query parameters
+- Leaves other schemes unchanged and never raises on unparseable URLs
+
 ### `bookmarks/tests/test_management.py`
 
 **`ImportBookmarksCommandTests`** — the `importbookmarks` management command:
@@ -108,6 +124,11 @@ Static files and npm package integration:
 - Tags are added
 - An empty JSON array creates no bookmarks
 - A non-existent file path raises an exception
+- Pages that are already bookmarked, or repeated in the file, are skipped
+
+**`FindDuplicatesCommandTests`**: `findduplicates` lists each page bookmarked more than once and changes nothing.
+
+**`BackfillUrlKeyMigrationTests`**: migration `0006` fills in `url_key` for existing bookmarks.
 
 ### `bookmarks/tests/test_remote_user.py`
 
