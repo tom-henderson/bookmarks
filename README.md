@@ -83,17 +83,21 @@ If the page is already bookmarked, the bookmarklet opens the existing bookmark f
 
 ## Duplicate bookmarks
 
-Two URLs are the same page when `normalize_url()` (`bookmarks/bookmarks/utils.py`) gives them the same key. It ignores, for example, `http` vs `https`, a trailing `/`, the fragment, `utm_*` and other tracking parameters, and the order of query parameters. Each bookmark stores its key in `url_key`.
+Two URLs are the same page when `normalize_url()` (`bookmarks/bookmarks/utils.py`) gives them the same key. It ignores, for example, `http` vs `https`, a trailing `/`, the fragment, `utm_*` and other tracking parameters, and the order of query parameters. Each bookmark stores its key in `url_key`, which is unique, so a page can only be bookmarked once.
 
 - The add and edit forms and the admin refuse a URL whose page is already bookmarked (`Bookmark.clean()`).
 - Code that creates bookmarks should use `Bookmark.objects.get_or_create_for_url(url, **fields)`, which returns the existing bookmark unchanged if there is one. `importbookmarks` does this, so it skips pages that are already bookmarked.
-- `Bookmark.save()` does not refuse duplicates yet. Bookmarks saved before this check may share a page: list them with
+- `Bookmark.save()` of a page that is already bookmarked fails with an `IntegrityError`.
 
-  ```
-  python bookmarks/manage.py findduplicates
-  ```
+### Changing the rules
 
-  Once they are cleaned up, a unique constraint on `url_key` will be added.
+To change what counts as the same page, change `normalize_url()`, then first run
+
+```
+python bookmarks/manage.py findduplicates
+```
+
+It applies the current `normalize_url()` to every bookmark, so it lists the bookmarks that the new rules would merge. Delete the extras, then add a migration that refreshes `url_key`, like `0007_unique_bookmark_url_key`. That migration refuses to run, and changes nothing, while any page is bookmarked more than once.
 
 ### Django 2.0
 

@@ -41,10 +41,10 @@ The test suite uses an in-memory SQLite database and MD5 password hashing for sp
 
 **`BookmarkUrlKeyTests`**, **`BookmarkForUrlTests`**, **`GetOrCreateForUrlTests`**, **`BookmarkCleanTests`**: duplicate handling:
 - `url_key` is set on save, including `save(update_fields=['url'])`, and follows URL changes
-- `save()` itself still allows duplicates
+- `save()` refuses a second bookmark of a page, and a URL change onto a bookmarked page, with `IntegrityError`
 - `for_url()` finds the same page in another URL form, oldest first
-- `get_or_create_for_url()` creates a new page, returns an existing one unchanged (the oldest when there are already duplicates), and returns the winner when a unique constraint refuses a racing insert
-- `clean()` refuses a new bookmark, or an edit, that points at a page already bookmarked, but still allows editing a bookmark that was a duplicate before the check
+- `get_or_create_for_url()` creates a new page, returns an existing one unchanged, and returns the winner when the unique `url_key` refuses a racing insert
+- `clean()` refuses a new bookmark, or an edit, that points at a page already bookmarked
 
 ### `bookmarks/tests/test_views.py`
 
@@ -130,9 +130,11 @@ Static files and npm package integration:
 - A non-existent file path raises an exception
 - Pages that are already bookmarked, or repeated in the file, are skipped
 
-**`FindDuplicatesCommandTests`**: `findduplicates` lists each page bookmarked more than once and changes nothing.
+**`FindDuplicatesCommandTests`**: `findduplicates` applies the current `normalize_url()`, lists the bookmarks it would merge, and changes nothing.
 
 **`BackfillUrlKeyMigrationTests`**: migration `0006` fills in `url_key` for existing bookmarks.
+
+**`UniqueUrlKeyMigrationTests`**: migration `0007` refreshes stale `url_key` values, and stops without changing anything when a page is bookmarked more than once.
 
 ### `bookmarks/tests/test_admin.py`
 

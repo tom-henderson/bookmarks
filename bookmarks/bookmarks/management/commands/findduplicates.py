@@ -1,28 +1,31 @@
+from collections import defaultdict
+
 from django.core.management.base import BaseCommand
-from django.db.models import Count
 
 from bookmarks.models import Bookmark
+from bookmarks.utils import normalize_url
 
 
 class Command(BaseCommand):
     help = (
-        "List bookmarks that point at the same page as another bookmark. "
-        "Nothing is changed."
+        "List bookmarks that point at the same page as another bookmark, "
+        "using the current normalize_url() rather than the stored url_key. "
+        "Run it before changing normalize_url(): any page it lists would "
+        "stop the next migration that refreshes url_key. Nothing is changed."
     )
 
     def handle(self, *args, **options):
-        keys = (
-            Bookmark.objects.values('url_key')
-            .annotate(count=Count('pk'))
-            .filter(count__gt=1)
-            .order_by('url_key')
-            .values_list('url_key', flat=True)
-        )
+        pages = defaultdict(list)
+        for bookmark in Bookmark.objects.order_by('pk'):
+            pages[normalize_url(bookmark.url)].append(bookmark)
+
         groups = 0
-        for key in keys:
+        for key, bookmarks in sorted(pages.items()):
+            if len(bookmarks) < 2:
+                continue
             groups += 1
             self.stdout.write(key)
-            for bookmark in Bookmark.objects.filter(url_key=key).order_by('pk'):
+            for bookmark in bookmarks:
                 self.stdout.write('  {}  {:%Y-%m-%d}  {}  {}'.format(
                     bookmark.pk,
                     bookmark.date_added,
