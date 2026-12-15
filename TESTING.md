@@ -109,6 +109,10 @@ Static files and npm package integration:
 - An empty JSON array creates no bookmarks
 - A non-existent file path raises an exception
 
+### `bookmarks/tests/test_admin.py`
+
+**`BookmarkAdminPrivateFilterTests`**: the admin bookmark list offers a private filter, and filtering by it lists only private or only public bookmarks.
+
 ### `bookmarks/tests/test_remote_user.py`
 
 **`RemoteUserSettingsTests`** — settings wiring for trusted proxy header auth (reloads `config.settings.base` with patched env vars):

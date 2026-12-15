@@ -16,6 +16,7 @@ class BookmarkAdmin(TaggitCounter, admin.ModelAdmin):
         'link',
     ]
     list_filter = [
+        'private',
         'date_added',
         TaggitListFilter
     ]
