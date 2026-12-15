@@ -8,7 +8,10 @@ else
 fi
 
 if [ -z "$SKIP_STARTUP_MIGRATIONS" ]; then
-    python /app/manage.py migrate --noinput
+    if ! python /app/manage.py migrate --noinput; then
+        echo "Startup migrations failed; not starting the app." >&2
+        exit 1
+    fi
 else
     echo "Not runing startup migrations"
 fi 
