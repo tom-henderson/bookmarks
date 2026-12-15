@@ -1,5 +1,7 @@
 from unittest.mock import patch, MagicMock
 
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -100,3 +102,121 @@ class BookmarkSignalTests(TestCase):
         with patch('bookmarks.models.requests.post', side_effect=Exception('network error')):
             # Should not raise — signal silences exceptions
             Bookmark.objects.create(url='https://example.com', title='Test')
+
+
+class BookmarkUrlKeyTests(TestCase):
+    def test_url_key_set_on_create(self):
+        b = Bookmark.objects.create(url='https://www.example.com/a/?utm_source=x')
+        self.assertEqual(b.url_key, 'example.com/a')
+
+    def test_url_key_follows_url_change(self):
+        b = Bookmark.objects.create(url='https://example.com/a')
+        b.url = 'https://example.com/b'
+        b.save()
+        b.refresh_from_db()
+        self.assertEqual(b.url_key, 'example.com/b')
+
+    def test_url_key_saved_with_update_fields(self):
+        b = Bookmark.objects.create(url='https://example.com/a')
+        b.url = 'https://example.com/b'
+        b.save(update_fields=['url'])
+        b.refresh_from_db()
+        self.assertEqual(b.url_key, 'example.com/b')
+
+    def test_save_does_not_refuse_duplicates(self):
+        # Only clean() and get_or_create_for_url() check for duplicates.
+        Bookmark.objects.create(url='https://example.com/a')
+        Bookmark.objects.create(url='http://example.com/a/')
+        self.assertEqual(Bookmark.objects.count(), 2)
+
+
+class BookmarkForUrlTests(TestCase):
+    def test_finds_same_page_in_another_form(self):
+        b = Bookmark.objects.create(url='https://example.com/a')
+        self.assertEqual(list(Bookmark.objects.for_url('http://www.example.com/a/#top')), [b])
+
+    def test_ignores_other_pages(self):
+        Bookmark.objects.create(url='https://example.com/a')
+        self.assertFalse(Bookmark.objects.for_url('https://example.com/b').exists())
+
+    def test_oldest_first(self):
+        first = Bookmark.objects.create(url='https://example.com/a')
+        Bookmark.objects.create(url='https://example.com/a/')
+        self.assertEqual(Bookmark.objects.for_url('https://example.com/a').first(), first)
+
+
+class GetOrCreateForUrlTests(TestCase):
+    def test_creates_when_new(self):
+        when = timezone.now() - timezone.timedelta(days=30)
+        b, created = Bookmark.objects.get_or_create_for_url(
+            'https://example.com/a', title='A', date_added=when)
+        self.assertTrue(created)
+        self.assertEqual(b.url, 'https://example.com/a')
+        self.assertEqual(b.title, 'A')
+        self.assertEqual(b.date_added, when)
+
+    def test_returns_existing_unchanged(self):
+        original = Bookmark.objects.create(url='https://example.com/a', title='Original')
+        b, created = Bookmark.objects.get_or_create_for_url(
+            'http://www.example.com/a/?utm_source=rss', title='New')
+        self.assertFalse(created)
+        self.assertEqual(b, original)
+        b.refresh_from_db()
+        self.assertEqual(b.title, 'Original')
+        self.assertEqual(Bookmark.objects.count(), 1)
+
+    def test_returns_oldest_when_already_duplicated(self):
+        first = Bookmark.objects.create(url='https://example.com/a')
+        Bookmark.objects.create(url='https://example.com/a/')
+        b, created = Bookmark.objects.get_or_create_for_url('https://example.com/a')
+        self.assertFalse(created)
+        self.assertEqual(b, first)
+
+    def test_returns_winner_of_a_race(self):
+        # Another request creates the bookmark between the lookup and the
+        # insert, and a unique constraint refuses the second insert.
+        winner = Bookmark.objects.create(url='https://example.com/a')
+        before, after = MagicMock(), MagicMock()
+        before.first.return_value = None
+        after.first.return_value = winner
+        with patch.object(Bookmark.objects, 'for_url', side_effect=[before, after]), \
+                patch.object(Bookmark.objects, 'create', side_effect=IntegrityError):
+            b, created = Bookmark.objects.get_or_create_for_url('https://example.com/a')
+        self.assertFalse(created)
+        self.assertEqual(b, winner)
+
+    def test_integrity_error_for_another_reason_is_raised(self):
+        with patch.object(Bookmark.objects, 'create', side_effect=IntegrityError):
+            with self.assertRaises(IntegrityError):
+                Bookmark.objects.get_or_create_for_url('https://example.com/a')
+
+
+class BookmarkCleanTests(TestCase):
+    def test_new_bookmark_of_new_page_is_valid(self):
+        Bookmark.objects.create(url='https://example.com/a')
+        Bookmark(url='https://example.com/b').full_clean()
+
+    def test_new_bookmark_of_bookmarked_page_is_refused(self):
+        Bookmark.objects.create(url='https://example.com/a')
+        with self.assertRaises(ValidationError) as cm:
+            Bookmark(url='http://www.example.com/a/').full_clean()
+        self.assertEqual(cm.exception.error_dict['url'][0].code, 'duplicate')
+
+    def test_editing_a_bookmark_is_valid(self):
+        b = Bookmark.objects.create(url='https://example.com/a')
+        b.title = 'Changed'
+        b.url = 'https://example.com/a/'
+        b.full_clean()
+
+    def test_changing_url_to_a_bookmarked_page_is_refused(self):
+        Bookmark.objects.create(url='https://example.com/a')
+        b = Bookmark.objects.create(url='https://example.com/b')
+        b.url = 'https://example.com/a'
+        with self.assertRaises(ValidationError):
+            b.full_clean()
+
+    def test_existing_duplicate_can_still_be_edited(self):
+        Bookmark.objects.create(url='https://example.com/a')
+        b = Bookmark.objects.create(url='https://example.com/a/')
+        b.title = 'Changed'
+        b.full_clean()
