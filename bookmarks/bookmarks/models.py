@@ -20,21 +20,24 @@ class BookmarkQuerySet(models.QuerySet):
 
 
 class BookmarkManager(models.Manager.from_queryset(BookmarkQuerySet)):
-    def get_or_create_for_url(self, url, **fields):
+    def get_or_create_for_url(self, url, notify=True, **fields):
         """
         Return (bookmark, created) for the page at url.
 
-        If the page is already bookmarked, the oldest bookmark of it is
-        returned unchanged, and fields are ignored. Otherwise a bookmark is
-        created from url and fields. Tags are not fields: add them to a
-        created bookmark afterwards.
+        If the page is already bookmarked, that bookmark is returned
+        unchanged, and fields are ignored. Otherwise a bookmark is created
+        from url and fields, and posted to Slack unless notify is false.
+        Tags are not fields: add them to a created bookmark afterwards.
         """
         existing = self.for_url(url).first()
         if existing is not None:
             return existing, False
         try:
             with transaction.atomic():
-                return self.create(url=url, **fields), True
+                bookmark = self.model(url=url, **fields)
+                bookmark.notify = notify
+                bookmark.save(force_insert=True, using=self.db)
+                return bookmark, True
         except IntegrityError:
             # Another request bookmarked the same page between the lookup
             # and the insert, and the unique url_key refused this one.
@@ -96,6 +99,9 @@ def bookmark_pre_save_handler(sender, instance, created, *args, **kwargs):
     # Only run for new items, not updates
     if created:
         if not hasattr(settings, 'SLACK_WEBHOOK_URL'):
+            return
+        # Set notify = False on a new bookmark to save it without a post.
+        if not getattr(instance, 'notify', True):
             return
 
         payload = {
