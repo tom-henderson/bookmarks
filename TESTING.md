@@ -38,6 +38,7 @@ The test suite uses an in-memory SQLite database and MD5 password hashing for sp
 - HTTP call made with correct payload when webhook is configured
 - Signal fires only on create, not on update
 - Network exceptions are silenced and don't crash the save
+- No HTTP call for a new bookmark with `notify = False`, or from `get_or_create_for_url(notify=False)`
 
 **`BookmarkUrlKeyTests`**, **`BookmarkForUrlTests`**, **`GetOrCreateForUrlTests`**, **`BookmarkCleanTests`**: duplicate handling:
 - `url_key` is set on save, including `save(update_fields=['url'])`, and follows URL changes
@@ -178,6 +179,14 @@ Static files and npm package integration:
 - Each tag has `name`, `slug`, and `num_items` fields
 - `num_items` counts correctly across multiple bookmarks
 - Tags are sorted alphabetically
+
+**`APISaveBookmarkTests`**: `POST /api/bookmarks/`:
+- Creates a bookmark with every field, including a past `date_added` and tags; only `url` is required
+- Returns `200` with the existing bookmark unchanged (title, date, tags) for the same page in another URL form, including one bookmarked in the web UI
+- Shortens titles over 200 characters; refuses a missing or invalid URL with `400`
+- Posts to Slack by default, not with `notify: false`, and not for a page already bookmarked
+- Refuses no token, a wrong token, and a session login with `401`; refuses `GET` with `405`
+- A private bookmark stays out of `/api/all/`
 
 ## CI Workflows
 

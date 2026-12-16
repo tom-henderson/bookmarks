@@ -81,6 +81,35 @@ javascript:(function($){url='http://127.0.0.1:8000/new/';url+='?url='+encodeURIC
 
 If the page is already bookmarked, the bookmarklet opens the existing bookmark for editing instead.
 
+## Saving bookmarks through the API
+
+`POST /api/bookmarks/` bookmarks a page for another service, such as a feed reader. If the page is already bookmarked (see [Duplicate bookmarks](#duplicate-bookmarks)), it returns `200` with the existing bookmark, unchanged. Otherwise it returns `201` with the new bookmark. The first save wins, including its `date_added`, so sending the same page again is safe.
+
+```bash
+curl -X POST https://bookmarks.example.com/api/bookmarks/ \
+  -H "Authorization: Token <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://example.com/article", "title": "An article", "tags": ["starred"], "date_added": "2026-12-16T09:30:00+13:00"}'
+```
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `url` | yes | The page. |
+| `title` | no | Shortened to 200 characters if longer. |
+| `description` | no | |
+| `tags` | no | A list of tag names. |
+| `private` | no | Default `false`. |
+| `date_added` | no | ISO 8601. Default: now. |
+| `notify` | no | Default `true`. `false` saves without a Slack post, for bulk imports. |
+
+Only token authentication is accepted, not a logged-in session. Create a token for a user with
+
+```
+python bookmarks/manage.py drf_create_token <username>
+```
+
+or in the admin under **Auth Token**. The token is the only credential on this route, so serve it over HTTPS only. If your proxy puts its own login (e.g. Traefik `forwardAuth`) in front of `/api/`, exclude `/api/bookmarks/` from it, or other services can't reach it.
+
 ## Duplicate bookmarks
 
 Two URLs are the same page when `normalize_url()` (`bookmarks/bookmarks/utils.py`) gives them the same key. It ignores, for example, `http` vs `https`, a trailing `/`, the fragment, `utm_*` and other tracking parameters, and the order of query parameters. Each bookmark stores its key in `url_key`, which is unique, so a page can only be bookmarked once.
