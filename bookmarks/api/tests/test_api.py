@@ -135,12 +135,12 @@ class APITagsTests(APITestCase):
 
 
 @override_settings(SLACK_WEBHOOK_URL='https://hooks.slack.com/test')
-class APISaveBookmarkTests(APITestCase):
+class APIAddBookmarkTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user('feeds', 'feeds@example.com', 'password')
         self.token = Token.objects.create(user=self.user)
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
-        self.url = reverse('api_save_bookmark')
+        self.url = reverse('api_add')
         slack = patch('bookmarks.models.requests.post')
         self.slack = slack.start()
         self.addCleanup(slack.stop)

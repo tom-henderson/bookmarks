@@ -26,8 +26,8 @@ class BookmarkSerializer(TaggitSerializer, serializers.ModelSerializer):
         )
 
 
-class SaveBookmarkSerializer(serializers.ModelSerializer):
-    """The body of POST /api/bookmarks/. Only url is required."""
+class AddBookmarkSerializer(serializers.ModelSerializer):
+    """The body of POST /api/add/. Only url is required."""
     tags = TagListSerializerField(required=False)
     notify = serializers.BooleanField(default=True)
 
@@ -89,7 +89,7 @@ class API_Tags(ListAPIView):
     serializer_class = TagSerializer
 
 
-class API_SaveBookmark(APIView):
+class API_AddBookmark(APIView):
     """
     Bookmark a page, unless it is already bookmarked.
 
@@ -101,7 +101,7 @@ class API_SaveBookmark(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        serializer = SaveBookmarkSerializer(data=request.data)
+        serializer = AddBookmarkSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         fields = dict(serializer.validated_data)
         url = fields.pop('url')

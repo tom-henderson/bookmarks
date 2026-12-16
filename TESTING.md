@@ -180,7 +180,7 @@ Static files and npm package integration:
 - `num_items` counts correctly across multiple bookmarks
 - Tags are sorted alphabetically
 
-**`APISaveBookmarkTests`**: `POST /api/bookmarks/`:
+**`APIAddBookmarkTests`**: `POST /api/add/`:
 - Creates a bookmark with every field, including a past `date_added` and tags; only `url` is required
 - Returns `200` with the existing bookmark unchanged (title, date, tags) for the same page in another URL form, including one bookmarked in the web UI
 - Shortens titles over 200 characters; refuses a missing or invalid URL with `400`

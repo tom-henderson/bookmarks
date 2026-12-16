@@ -83,10 +83,10 @@ If the page is already bookmarked, the bookmarklet opens the existing bookmark f
 
 ## Saving bookmarks through the API
 
-`POST /api/bookmarks/` bookmarks a page for another service, such as a feed reader. If the page is already bookmarked (see [Duplicate bookmarks](#duplicate-bookmarks)), it returns `200` with the existing bookmark, unchanged. Otherwise it returns `201` with the new bookmark. The first save wins, including its `date_added`, so sending the same page again is safe.
+`POST /api/add/` bookmarks a page for another service, such as a feed reader. If the page is already bookmarked (see [Duplicate bookmarks](#duplicate-bookmarks)), it returns `200` with the existing bookmark, unchanged. Otherwise it returns `201` with the new bookmark. The first save wins, including its `date_added`, so sending the same page again is safe.
 
 ```bash
-curl -X POST https://bookmarks.example.com/api/bookmarks/ \
+curl -X POST https://bookmarks.example.com/api/add/ \
   -H "Authorization: Token <token>" \
   -H "Content-Type: application/json" \
   -d '{"url": "https://example.com/article", "title": "An article", "tags": ["starred"], "date_added": "2026-12-16T09:30:00+13:00"}'
@@ -108,7 +108,7 @@ Only token authentication is accepted, not a logged-in session. Create a token f
 python bookmarks/manage.py drf_create_token <username>
 ```
 
-or in the admin under **Auth Token**. The token is the only credential on this route, so serve it over HTTPS only. If your proxy puts its own login (e.g. Traefik `forwardAuth`) in front of `/api/`, exclude `/api/bookmarks/` from it, or other services can't reach it.
+or in the admin under **Auth Token**. The token is the only credential on this route, so serve it over HTTPS only. If your proxy puts its own login (e.g. Traefik `forwardAuth`) in front of `/api/`, exclude `/api/add/` from it, or other services can't reach it.
 
 ## Duplicate bookmarks
 
