@@ -98,6 +98,28 @@ class BookmarkSignalTests(TestCase):
             mock_post.assert_called_once()
 
     @override_settings(SLACK_WEBHOOK_URL='https://hooks.slack.com/test')
+    def test_no_notification_when_notify_is_false(self):
+        with patch('bookmarks.models.requests.post') as mock_post:
+            b = Bookmark(url='https://example.com', title='Test')
+            b.notify = False
+            b.save()
+            mock_post.assert_not_called()
+
+    @override_settings(SLACK_WEBHOOK_URL='https://hooks.slack.com/test')
+    def test_get_or_create_for_url_notifies_by_default(self):
+        with patch('bookmarks.models.requests.post') as mock_post:
+            Bookmark.objects.get_or_create_for_url('https://example.com')
+            mock_post.assert_called_once()
+
+    @override_settings(SLACK_WEBHOOK_URL='https://hooks.slack.com/test')
+    def test_get_or_create_for_url_without_notify(self):
+        with patch('bookmarks.models.requests.post') as mock_post:
+            _, created = Bookmark.objects.get_or_create_for_url(
+                'https://example.com', notify=False)
+            self.assertTrue(created)
+            mock_post.assert_not_called()
+
+    @override_settings(SLACK_WEBHOOK_URL='https://hooks.slack.com/test')
     def test_notification_failure_does_not_crash(self):
         with patch('bookmarks.models.requests.post', side_effect=Exception('network error')):
             # Should not raise — signal silences exceptions
@@ -187,7 +209,7 @@ class GetOrCreateForUrlTests(TestCase):
         self.assertEqual(Bookmark.objects.count(), 1)
 
     def test_integrity_error_for_another_reason_is_raised(self):
-        with patch.object(Bookmark.objects, 'create', side_effect=IntegrityError):
+        with patch.object(Bookmark, 'save', side_effect=IntegrityError):
             with self.assertRaises(IntegrityError):
                 Bookmark.objects.get_or_create_for_url('https://example.com/a')
 

@@ -1,6 +1,11 @@
-from rest_framework import serializers
+from rest_framework import serializers, status
+from rest_framework.authentication import TokenAuthentication
 from rest_framework.generics import ListAPIView
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 from taggit.serializers import TagListSerializerField, TaggitSerializer
+from django.db import transaction
 from django.db.models import Count
 from bookmarks.models import Bookmark
 from taggit.models import Tag
@@ -19,6 +24,35 @@ class BookmarkSerializer(TaggitSerializer, serializers.ModelSerializer):
             'private',
             'url',
         )
+
+
+class AddBookmarkSerializer(serializers.ModelSerializer):
+    """The body of POST /api/add/. Only url is required."""
+    tags = TagListSerializerField(required=False)
+    notify = serializers.BooleanField(default=True)
+
+    class Meta:
+        model = Bookmark
+        fields = (
+            'url',
+            'title',
+            'description',
+            'date_added',
+            'tags',
+            'private',
+            'notify',
+        )
+        extra_kwargs = {
+            # Feed titles can be longer than the field: shorten them in
+            # validate_title instead of refusing the bookmark.
+            'title': {'max_length': None},
+        }
+
+    def validate_title(self, title):
+        limit = Bookmark._meta.get_field('title').max_length
+        if title and len(title) > limit:
+            title = title[:limit - 1].rstrip() + '\u2026'
+        return title
 
 
 class TagSerializer(serializers.ModelSerializer):
@@ -53,3 +87,34 @@ class API_Tags(ListAPIView):
         num_items=Count('taggit_taggeditem_items')
     )
     serializer_class = TagSerializer
+
+
+class API_AddBookmark(APIView):
+    """
+    Bookmark a page, unless it is already bookmarked.
+
+    Returns 201 with the new bookmark, or 200 with the existing bookmark of
+    the same page, unchanged: the first save wins, including its date_added.
+    Only token authentication is accepted.
+    """
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = AddBookmarkSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        fields = dict(serializer.validated_data)
+        url = fields.pop('url')
+        tags = fields.pop('tags', [])
+        notify = fields.pop('notify')
+
+        with transaction.atomic():
+            bookmark, created = Bookmark.objects.get_or_create_for_url(
+                url, notify=notify, **fields)
+            if created and tags:
+                bookmark.tags.add(*tags)
+
+        return Response(
+            BookmarkSerializer(bookmark).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )

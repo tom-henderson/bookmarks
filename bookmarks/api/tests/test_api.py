@@ -1,3 +1,10 @@
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.test import override_settings
+from django.urls import reverse
+from rest_framework.authtoken.models import Token
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -125,3 +132,133 @@ class APITagsTests(APITestCase):
         response = self.client.get('/api/tags/')
         names = [t['name'] for t in response.data]
         self.assertEqual(names, sorted(names))
+
+
+@override_settings(SLACK_WEBHOOK_URL='https://hooks.slack.com/test')
+class APIAddBookmarkTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('feeds', 'feeds@example.com', 'password')
+        self.token = Token.objects.create(user=self.user)
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
+        self.url = reverse('api_add')
+        slack = patch('bookmarks.models.requests.post')
+        self.slack = slack.start()
+        self.addCleanup(slack.stop)
+
+    def _post(self, **data):
+        return self.client.post(self.url, data, format='json')
+
+    def test_creates_bookmark(self):
+        starred = timezone.now() - timedelta(days=400)
+        response = self._post(
+            url='https://example.com/article',
+            title='An article',
+            description='via Example feed',
+            tags=['starred', 'reading'],
+            private=True,
+            date_added=starred.isoformat(),
+        )
+        self.assertEqual(response.status_code, 201)
+        bookmark = Bookmark.objects.get()
+        self.assertEqual(bookmark.url, 'https://example.com/article')
+        self.assertEqual(bookmark.title, 'An article')
+        self.assertEqual(bookmark.description, 'via Example feed')
+        self.assertTrue(bookmark.private)
+        self.assertEqual(bookmark.date_added, starred)
+        self.assertCountEqual(bookmark.tags.names(), ['starred', 'reading'])
+        self.assertEqual(response.data['url'], 'https://example.com/article')
+        self.assertCountEqual(response.data['tags'], ['starred', 'reading'])
+
+    def test_only_url_is_required(self):
+        before = timezone.now()
+        response = self._post(url='https://example.com/article')
+        self.assertEqual(response.status_code, 201)
+        bookmark = Bookmark.objects.get()
+        self.assertGreaterEqual(bookmark.date_added, before)
+        self.assertFalse(bookmark.private)
+        self.assertEqual(list(bookmark.tags.names()), [])
+
+    def test_same_page_returns_existing_bookmark_unchanged(self):
+        first_date = timezone.now() - timedelta(days=30)
+        self._post(url='https://example.com/article', title='First',
+                   tags=['starred'], date_added=first_date.isoformat())
+        response = self._post(
+            url='http://example.com/article/?utm_source=rss#comments',
+            title='Second',
+            tags=['other'],
+            date_added=timezone.now().isoformat(),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Bookmark.objects.count(), 1)
+        bookmark = Bookmark.objects.get()
+        self.assertEqual(bookmark.title, 'First')
+        self.assertEqual(bookmark.date_added, first_date)
+        self.assertEqual(list(bookmark.tags.names()), ['starred'])
+        self.assertEqual(response.data['title'], 'First')
+
+    def test_page_bookmarked_in_the_web_ui_is_left_alone(self):
+        Bookmark.objects.create(url='https://example.com/article', title='Mine')
+        response = self._post(url='https://example.com/article', title='From feed')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Bookmark.objects.get().title, 'Mine')
+
+    def test_long_title_is_shortened(self):
+        response = self._post(url='https://example.com/article', title='x' * 300)
+        self.assertEqual(response.status_code, 201)
+        title = Bookmark.objects.get().title
+        self.assertEqual(len(title), 200)
+        self.assertTrue(title.endswith('…'))
+
+    def test_invalid_url_is_refused(self):
+        response = self._post(url='not a url')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('url', response.data)
+        self.assertFalse(Bookmark.objects.exists())
+
+    def test_missing_url_is_refused(self):
+        response = self._post(title='No URL')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('url', response.data)
+
+    def test_posts_to_slack_by_default(self):
+        self._post(url='https://example.com/article')
+        self.slack.assert_called_once()
+
+    def test_notify_false_skips_slack(self):
+        response = self._post(url='https://example.com/article', notify=False)
+        self.assertEqual(response.status_code, 201)
+        self.slack.assert_not_called()
+
+    def test_existing_page_does_not_post_to_slack(self):
+        Bookmark.objects.create(url='https://example.com/article')
+        self.slack.reset_mock()
+        self._post(url='https://example.com/article')
+        self.slack.assert_not_called()
+
+    def test_no_token_is_refused(self):
+        self.client.credentials()
+        response = self._post(url='https://example.com/article')
+        self.assertEqual(response.status_code, 401)
+        self.assertFalse(Bookmark.objects.exists())
+
+    def test_wrong_token_is_refused(self):
+        self.client.credentials(HTTP_AUTHORIZATION='Token wrong')
+        response = self._post(url='https://example.com/article')
+        self.assertEqual(response.status_code, 401)
+
+    def test_session_login_is_not_enough(self):
+        # Only tokens are accepted, so a browser session can't be used to
+        # post here from another site.
+        self.client.credentials()
+        self.client.force_login(self.user)
+        response = self._post(url='https://example.com/article')
+        self.assertEqual(response.status_code, 401)
+
+    def test_get_is_not_allowed(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 405)
+
+    def test_private_bookmark_stays_out_of_public_list(self):
+        self._post(url='https://example.com/secret', private=True)
+        response = self.client.get(reverse('api_all'))
+        self.assertEqual(response.data, [])
