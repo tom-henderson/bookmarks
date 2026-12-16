@@ -1,6 +1,7 @@
 import json
 import tempfile
 import os
+from unittest.mock import patch
 from importlib import import_module
 from io import StringIO
 
@@ -11,6 +12,7 @@ from django.core.management.base import CommandError
 from django.test import TestCase
 
 from bookmarks.models import Bookmark
+from bookmarks.utils import normalize_url
 
 
 SAMPLE_DATA = [
@@ -108,22 +110,32 @@ class FindDuplicatesCommandTests(TestCase):
         Bookmark.objects.create(url='https://example.com/b')
         self.assertIn('No page is bookmarked more than once.', self._run())
 
-    def test_lists_each_group(self):
+    def _run_with_looser_rules(self):
+        # Simulate a change to normalize_url() that would merge two
+        # bookmarks the stored url_key keeps apart.
+        def looser(url):
+            return normalize_url(url).removeprefix('www.')
+        with patch('bookmarks.management.commands.findduplicates.normalize_url', looser):
+            return self._run()
+
+    def test_lists_pages_the_current_rules_would_merge(self):
         a1 = Bookmark.objects.create(url='https://example.com/a')
-        a2 = Bookmark.objects.create(url='http://example.com/a/')
+        a2 = Bookmark.objects.create(url='https://www.example.com/a')
         Bookmark.objects.create(url='https://example.com/b')
-        out = self._run()
+        out = self._run_with_looser_rules()
         self.assertIn('example.com/a\n', out)
         self.assertIn('  {}  '.format(a1.pk), out)
-        self.assertIn('http://example.com/a/', out)
+        self.assertIn('  {}  '.format(a2.pk), out)
         self.assertNotIn('example.com/b', out)
         self.assertIn('1 pages are bookmarked more than once.', out)
 
     def test_changes_nothing(self):
         Bookmark.objects.create(url='https://example.com/a')
-        Bookmark.objects.create(url='https://example.com/a/')
-        self._run()
-        self.assertEqual(Bookmark.objects.count(), 2)
+        Bookmark.objects.create(url='https://www.example.com/a')
+        self._run_with_looser_rules()
+        self.assertEqual(
+            sorted(Bookmark.objects.values_list('url_key', flat=True)),
+            ['example.com/a', 'www.example.com/a'])
 
 
 class BackfillUrlKeyMigrationTests(TestCase):
@@ -131,9 +143,38 @@ class BackfillUrlKeyMigrationTests(TestCase):
         migration = import_module('bookmarks.migrations.0006_bookmark_url_key')
         a = Bookmark.objects.create(url='https://www.example.com/a/')
         b = Bookmark.objects.create(url='https://example.com/b?utm_source=x')
-        Bookmark.objects.update(url_key='')
+        for bookmark in (a, b):
+            Bookmark.objects.filter(pk=bookmark.pk).update(url_key='stale-{}'.format(bookmark.pk))
         migration.backfill_url_key(apps, None)
         a.refresh_from_db()
         b.refresh_from_db()
         self.assertEqual(a.url_key, 'www.example.com/a')
         self.assertEqual(b.url_key, 'example.com/b')
+
+
+class UniqueUrlKeyMigrationTests(TestCase):
+    def setUp(self):
+        self.migration = import_module('bookmarks.migrations.0007_unique_bookmark_url_key')
+
+    def test_refreshes_stale_keys(self):
+        b = Bookmark.objects.create(url='https://example.com/a/')
+        Bookmark.objects.filter(pk=b.pk).update(url_key='stale')
+        self.migration.refresh_and_check_url_keys(apps, None)
+        b.refresh_from_db()
+        self.assertEqual(b.url_key, 'example.com/a')
+
+    def test_refuses_to_continue_when_a_page_is_bookmarked_twice(self):
+        a = Bookmark.objects.create(url='https://example.com/a')
+        Bookmark.objects.create(url='https://www.example.com/a')
+        Bookmark.objects.filter(pk=a.pk).update(url_key='stale')
+
+        # Rules under which the two bookmarks are the same page.
+        def looser(url):
+            return normalize_url(url).removeprefix('www.')
+
+        with patch.object(self.migration, 'normalize_url', looser):
+            with self.assertRaisesMessage(RuntimeError, 'findduplicates'):
+                self.migration.refresh_and_check_url_keys(apps, None)
+        # Nothing was changed.
+        a.refresh_from_db()
+        self.assertEqual(a.url_key, 'stale')

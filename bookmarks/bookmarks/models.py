@@ -36,8 +36,8 @@ class BookmarkManager(models.Manager.from_queryset(BookmarkQuerySet)):
             with transaction.atomic():
                 return self.create(url=url, **fields), True
         except IntegrityError:
-            # Another request bookmarked the same page first. This needs a
-            # unique constraint on url_key to happen.
+            # Another request bookmarked the same page between the lookup
+            # and the insert, and the unique url_key refused this one.
             existing = self.for_url(url).first()
             if existing is None:
                 raise
@@ -51,9 +51,10 @@ class Bookmark(models.Model):
     tags = TaggableManager(blank=True)
     private = models.BooleanField(default=False)
     url = models.URLField(max_length=500)
-    # normalize_url(url), kept in step by save(). QuerySet.update() and
-    # bulk_create() do not call save(), so they must not change url.
-    url_key = models.TextField(editable=False, db_index=True, default='')
+    # normalize_url(url), kept in step by save(). It is unique, so a page can
+    # be bookmarked only once. QuerySet.update() and bulk_create() do not call
+    # save(), so they must not change url.
+    url_key = models.TextField(editable=False, unique=True)
 
     objects = BookmarkManager()
 
@@ -68,19 +69,12 @@ class Bookmark(models.Model):
         """
         Refuse a URL whose page is already bookmarked.
 
-        Forms and the admin call this; save() does not. A bookmark that
-        already shares its page with another (from before this check) can
-        still be edited, as long as its URL keeps pointing at that page.
+        Forms and the admin call this, so they show an error instead of
+        failing on the unique url_key when the bookmark is saved.
         """
         super().clean()
         if not self.url:
             return
-        url_key = normalize_url(self.url)
-        if self.pk is not None:
-            saved_key = Bookmark.objects.filter(pk=self.pk).values_list(
-                'url_key', flat=True).first()
-            if saved_key == url_key:
-                return
         existing = Bookmark.objects.for_url(self.url).exclude(pk=self.pk).first()
         if existing is not None:
             raise ValidationError({'url': ValidationError(
