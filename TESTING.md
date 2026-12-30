@@ -95,6 +95,11 @@ The test suite uses an in-memory SQLite database and MD5 password hashing for sp
 - Served as `text/plain`
 - Disallows the admin, login/logout and bookmark form pages
 
+**`NavbarSearchAndFilterTests`** — navbar search and filter modal across pages:
+- `/charts/` and other non-list pages (`/login/`, `/new/`, `/edit/<pk>/`, `/version/`) render the search form and `#filter-form` modal targeting `/` and load `bootstrap-datepicker`
+- `/` renders a single `#filter-form` modal targeting `/` and preserves `date_added_from` / `date_added_to` values
+- `/tag/<slug>/` keeps both forms scoped to the active tag page
+
 ### `bookmarks/tests/test_static.py`
 
 Static files and npm package integration:

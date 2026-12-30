@@ -17,7 +17,7 @@
       <ul class="nav navbar-nav pull-right">
 
         <li>
-          <form class="navbar-form navbar-right" action="." method="get" role="search">
+          <form class="navbar-form navbar-right" action="{% if tag_filter %}{% url 'tag' tag_filter %}{% else %}{% url 'index' %}{% endif %}" method="get" role="search">
             <div class="form-group">
               <input type="text" class="form-control" name="search" placeholder="Search..." {% if request.GET.search %}value="{{request.GET.search}}"{% endif %}>
             </div>

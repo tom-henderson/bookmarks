@@ -4,3 +4,30 @@
 <script src="{% static 'npm/bootstrap/dist/js/bootstrap.min.js' %}"></script>
 <script src="{% static 'npm/bootstrap-tokenfield/dist/bootstrap-tokenfield.min.js' %}"></script>
 <script src="{% static 'npm/typeahead.js/dist/typeahead.bundle.min.js' %}"></script>
+<script src="{% static 'npm/bootstrap-datepicker/dist/js/bootstrap-datepicker.min.js' %}"></script>
+<script>
+  $(document).ready(function(){
+    $('#reset').on("click", function() {
+      $('#filter-form').find(':input').each(function() {
+        switch(this.type) {
+            case 'password':
+            case 'select-multiple':
+            case 'select-one':
+            case 'text':
+            case 'textarea':
+                $(this).val('');
+                break;
+            case 'checkbox':
+            case 'radio':
+                this.checked = false;
+        }
+      });
+    });
+
+    var today = new Date();
+    $('#date-added-range-select').datepicker({
+      format: "yyyy-mm-dd",
+      endDate: today,
+    });
+  });
+</script>
