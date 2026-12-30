@@ -1,5 +1,6 @@
 import os
 from datetime import timedelta
+from html.parser import HTMLParser
 
 from django.contrib.auth.models import User
 from django.test import TestCase
@@ -496,3 +497,100 @@ class RobotsTxtTests(TestCase):
         self.assertIn('User-agent: *', content)
         for path in ('/admin/', '/login/', '/new/', '/edit/'):
             self.assertIn('Disallow: {}'.format(path), content)
+
+
+class _FormParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.forms = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'form':
+            self.forms.append(dict(attrs))
+
+
+def _parse_forms(response):
+    parser = _FormParser()
+    parser.feed(response.content.decode())
+    return parser.forms
+
+
+class NavbarSearchAndFilterTests(TestCase):
+    def setUp(self):
+        self.superuser = User.objects.create_superuser(
+            'admin', 'admin@example.com', 'password'
+        )
+        self.bookmark = _make_bookmark('https://example.com', 'Python Guide')
+        self.bookmark.tags.add('python')
+
+    def _get_search_and_filter_forms(self, url):
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        forms = _parse_forms(response)
+        search_forms = [f for f in forms if f.get('role') == 'search']
+        filter_forms = [f for f in forms if f.get('id') == 'filter-form']
+        return response, search_forms, filter_forms
+
+    def test_charts_search_and_filter_target_index(self):
+        response, search_forms, filter_forms = self._get_search_and_filter_forms(
+            reverse('charts')
+        )
+        self.assertEqual(len(search_forms), 1)
+        search_action = search_forms[0].get('action')
+        self.assertEqual(search_action, reverse('index'))
+        self.assertEqual(len(filter_forms), 1)
+        filter_action = filter_forms[0].get('action')
+        self.assertEqual(filter_action, reverse('index'))
+        self.assertContains(response, 'name="date_added_from"')
+        self.assertContains(response, 'name="date_added_to"')
+        self.assertContains(response, 'bootstrap-datepicker.min.js')
+
+        # Submitting search and date filter using the rendered form actions works
+        search_resp = self.client.get(search_action, {'search': 'Python Guide'})
+        self.assertEqual(search_resp.status_code, 200)
+        self.assertIn(self.bookmark, list(search_resp.context['bookmarks']))
+
+        filter_resp = self.client.get(filter_action, {'date_added_to': '2000-01-01'})
+        self.assertEqual(filter_resp.status_code, 200)
+        self.assertEqual(list(filter_resp.context['bookmarks']), [])
+
+    def test_index_has_single_filter_modal_targeting_index(self):
+        _, search_forms, filter_forms = self._get_search_and_filter_forms(
+            reverse('index')
+        )
+        self.assertEqual(len(search_forms), 1)
+        self.assertEqual(search_forms[0].get('action'), reverse('index'))
+        self.assertEqual(len(filter_forms), 1)
+        self.assertEqual(filter_forms[0].get('action'), reverse('index'))
+
+    def test_tag_page_search_and_filter_keep_tag_scope(self):
+        tag_url = reverse('tag', kwargs={'slug': 'python'})
+        _, search_forms, filter_forms = self._get_search_and_filter_forms(tag_url)
+        self.assertEqual(len(search_forms), 1)
+        self.assertEqual(search_forms[0].get('action'), tag_url)
+        self.assertEqual(len(filter_forms), 1)
+        self.assertEqual(filter_forms[0].get('action'), tag_url)
+
+    def test_other_pages_search_and_filter_target_index(self):
+        self.client.force_login(self.superuser)
+        urls = [
+            reverse('log_in'),
+            reverse('bookmark_create'),
+            reverse('bookmark_update', kwargs={'pk': self.bookmark.pk}),
+            reverse('app_version'),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                _, search_forms, filter_forms = self._get_search_and_filter_forms(url)
+                self.assertEqual(len(search_forms), 1)
+                self.assertEqual(search_forms[0].get('action'), reverse('index'))
+                self.assertEqual(len(filter_forms), 1)
+                self.assertEqual(filter_forms[0].get('action'), reverse('index'))
+
+    def test_filter_modal_preserves_date_values_on_list_page(self):
+        response = self.client.get(
+            reverse('index') + '?date_added_from=2025-01-01&date_added_to=2025-12-31'
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'value="2025-01-01"')
+        self.assertContains(response, 'value="2025-12-31"')
